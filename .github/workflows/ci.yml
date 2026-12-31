@@ -25,12 +25,14 @@ jobs:
       - run: docker build -t rust-payment-webhooks:ci .
       - name: Smoke test container shutdown
         run: |
-          docker run --rm -d --name api -p 8080:8080 \
+          docker run -d --name api -p 8080:8080 \
             -e WEBHOOK_SECRET=ci-secret -e BIND_ADDR=0.0.0.0:8080 \
             rust-payment-webhooks:ci
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8080/healthz; then break; fi
             sleep 1
           done
+          curl -fsS http://127.0.0.1:8080/healthz
           docker stop -t 10 api
           docker logs api 2>&1 | grep -q "shutdown signal received"
+          docker rm api
