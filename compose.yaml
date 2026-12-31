@@ -1,0 +1,9 @@
+services:
+  api:
+    build: .
+    environment:
+      BIND_ADDR: "0.0.0.0:8080"
+      WEBHOOK_SECRET: "${WEBHOOK_SECRET:?set WEBHOOK_SECRET in the environment or .env}"
+      RUST_LOG: "info"
+    ports:
+      - "8080:8080"

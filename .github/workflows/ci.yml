@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.85.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t rust-payment-webhooks:ci .
+      - name: Smoke test container shutdown
+        run: |
+          docker run --rm -d --name api -p 8080:8080 \
+            -e WEBHOOK_SECRET=ci-secret -e BIND_ADDR=0.0.0.0:8080 \
+            rust-payment-webhooks:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/healthz; then break; fi
+            sleep 1
+          done
+          docker stop -t 10 api
+          docker logs api 2>&1 | grep -q "shutdown signal received"
